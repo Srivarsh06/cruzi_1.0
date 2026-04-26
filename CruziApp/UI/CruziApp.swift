@@ -7,15 +7,11 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject var authVM: AuthViewModel
 
-    /// Bump when onboarding copy or slides change so users see the new intro once.
-    private let currentOnboardingVersion = 1
-    @AppStorage("cruzi.onboardingCompletedVersion") private var onboardingCompletedVersion = 0
-
-    /// `false` on first frame so the shell is *inserted* inside `withAnimation` — required for `.transition` to run on launch.
-    @State private var shellEntered = false
+    /// Always show onboarding on each fresh app launch.
+    @State private var hasCompletedOnboardingThisLaunch = false
 
     private var shouldShowOnboarding: Bool {
-        onboardingCompletedVersion < currentOnboardingVersion
+        !hasCompletedOnboardingThisLaunch
     }
 
     /// Single driver for conditional transitions (onboarding → auth → main).
@@ -29,43 +25,32 @@ struct RootView: View {
         ZStack {
             CruziTheme.background.ignoresSafeArea()
 
-            if shellEntered {
-                ZStack {
-                    if shouldShowOnboarding {
-                        OnboardingView {
-                            withAnimation(.easeInOut(duration: 0.45)) {
-                                onboardingCompletedVersion = currentOnboardingVersion
-                            }
+            ZStack {
+                if shouldShowOnboarding {
+                    OnboardingView {
+                        withAnimation(.easeInOut(duration: 0.45)) {
+                            hasCompletedOnboardingThisLaunch = true
                         }
+                    }
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.98)),
+                        removal: .opacity.combined(with: .move(edge: .leading))
+                    ))
+                } else if !authVM.isAuthenticated {
+                    AuthFlowView(authVM: authVM)
                         .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.98)),
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
                             removal: .opacity.combined(with: .move(edge: .leading))
                         ))
-                    } else if !authVM.isAuthenticated {
-                        AuthFlowView(authVM: authVM)
-                            .transition(.asymmetric(
-                                insertion: .move(edge: .trailing).combined(with: .opacity),
-                                removal: .opacity.combined(with: .move(edge: .leading))
-                            ))
-                    } else {
-                        MainTabView()
-                            .transition(.asymmetric(
-                                insertion: .move(edge: .trailing).combined(with: .opacity),
-                                removal: .opacity
-                            ))
-                    }
-                }
-                .transition(.move(edge: .trailing).combined(with: .opacity))
-                .animation(.easeInOut(duration: 0.45), value: rootPhase)
-            }
-        }
-        .onAppear {
-            // Next run loop: SwiftUI treats this as a real insertion so `.transition` on the ZStack runs.
-            DispatchQueue.main.async {
-                withAnimation(.easeOut(duration: 0.55)) {
-                    shellEntered = true
+                } else {
+                    MainTabView()
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .opacity
+                        ))
                 }
             }
+            .animation(.easeInOut(duration: 0.45), value: rootPhase)
         }
     }
 }
@@ -73,6 +58,7 @@ struct RootView: View {
 // MARK: - MAIN TAB VIEW
 struct MainTabView: View {
     @EnvironmentObject var authVM: AuthViewModel
+    @StateObject private var sessionVM = AppSessionViewModel()
     @StateObject private var messagesVM = MessagesViewModel()
     @State private var selectedTab = 0
 
@@ -81,30 +67,72 @@ struct MainTabView: View {
             CruziTheme.background.ignoresSafeArea()
 
             Group {
-                switch selectedTab {
-                case 0:
-                    BookingView(onProfile: { selectedTab = 3 })
-                case 1:
-                    MessagesView()
-                        .environmentObject(messagesVM)
-                case 2:
-                    TripsView()
-                case 3:
-                    ProfileView(authVM: authVM)
-                default:
-                    BookingView(onProfile: { selectedTab = 3 })
+                if authVM.role == .driver {
+                    if sessionVM.isDriverApproved {
+                        DriverMainTabView()
+                    } else if sessionVM.hasSubmittedDriverApplication {
+                        DriverApplicationPendingView()
+                    } else {
+                        DriverApplicationView()
+                    }
+                } else {
+                    switch selectedTab {
+                    case 0:
+                        BookingView(onProfile: { selectedTab = 3 })
+                    case 1:
+                        MessagesView()
+                            .environmentObject(messagesVM)
+                    case 2:
+                        TripsView()
+                    case 3:
+                        ProfileView(authVM: authVM)
+                    default:
+                        BookingView(onProfile: { selectedTab = 3 })
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.bottom, 76)
+            .padding(.bottom, authVM.role == .driver ? 0 : 76)
 
-            CruziTabBarView(
-                selectedTab: $selectedTab,
-                unreadMessages: messagesVM.totalUnread
-            )
-            .frame(height: 76)
+            if authVM.role == .rider {
+                CruziTabBarView(
+                    selectedTab: $selectedTab,
+                    unreadMessages: messagesVM.totalUnread
+                )
+                .frame(height: 76)
+            }
         }
         .ignoresSafeArea(edges: .bottom)
+        .environmentObject(sessionVM)
+        .onAppear {
+            configureSessionForSignedInUser()
+        }
+        .onChange(of: authVM.role) { _, _ in
+            configureSessionForSignedInUser()
+        }
+    }
+
+    private func configureSessionForSignedInUser() {
+        if authVM.role == .rider {
+            sessionVM.isRiderProfileComplete = !authVM.didSignInAsNewAccount
+        } else {
+            if authVM.didSignInAsNewAccount {
+                sessionVM.isDriverApproved = false
+                sessionVM.hasSubmittedDriverApplication = false
+            } else {
+                sessionVM.isDriverApproved = true
+                sessionVM.hasSubmittedDriverApplication = true
+                if sessionVM.driverApplication.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sessionVM.driverApplication.name = authVM.currentUser.name
+                }
+                if sessionVM.driverApplication.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sessionVM.driverApplication.email = authVM.currentUser.email
+                }
+                if sessionVM.driverApplication.phoneNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sessionVM.driverApplication.phoneNumber = authVM.currentUser.phoneNumber
+                }
+            }
+        }
     }
 }
 
@@ -129,6 +157,13 @@ private struct CruziTabBarView: View {
                         .fill(CruziTheme.border)
                         .frame(height: 1),
                     alignment: .top
+                )
+                .overlay(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.08), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 )
         )
     }

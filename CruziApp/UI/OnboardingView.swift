@@ -5,12 +5,22 @@ import SwiftUI
 
 struct OnboardingView: View {
     let onDone: () -> Void
+
+    var body: some View {
+        CruziSplashAnimationView {
+            OnboardingSlidesView(onDone: onDone)
+        }
+    }
+}
+
+private struct OnboardingSlidesView: View {
+    let onDone: () -> Void
     @State private var step = 0
 
     private let slides: [(String, String, String)] = [
-        ("graduation.cap.fill", "Campus rides,\nreinvented.", "Safe, affordable rides exclusively for UIUC students."),
-        ("lock.shield.fill", "Verified students\nonly.", "Every driver and rider is verified with a .edu email."),
-        ("dollarsign.circle.fill", "Save more\ntogether.", "More passengers = cheaper rides for everyone."),
+        ("graduation.cap.fill", "Campus rides\nreimagined", "Safe affordable rides for UIUC students"),
+        ("lock.shield.fill", "Verified students\nonly", "Every rider and driver uses a university email"),
+        ("dollarsign.circle.fill", "Save more\ntogether", "More riders means lower cost per seat"),
     ]
 
     var body: some View {
@@ -31,9 +41,13 @@ struct OnboardingView: View {
                     Circle()
                         .fill(CruziTheme.accentSoft)
                         .frame(width: 120, height: 120)
-                    Image(systemName: slides[step].0)
-                        .font(.system(size: 54))
-                        .foregroundColor(CruziTheme.neonGreen)
+                    if step == 0 {
+                        CruziNeonSideCarView(width: 86, height: 54, showGlow: false, accent: CruziTheme.neonGreen)
+                    } else {
+                        Image(systemName: slides[step].0)
+                            .font(.system(size: 54))
+                            .foregroundColor(CruziTheme.neonGreen)
+                    }
                 }
                 .id(step)
                 .transition(.scale.combined(with: .opacity))
@@ -41,11 +55,15 @@ struct OnboardingView: View {
 
                 VStack(spacing: 14) {
                     Text(slides[step].1)
-                        .font(.system(size: 34, weight: .black, design: .rounded))
+                        .font(.system(size: 34, weight: .semibold, design: .default))
+                        .tracking(0.2)
+                        .lineSpacing(3)
                         .foregroundColor(CruziTheme.textPrimary)
                         .multilineTextAlignment(.center)
                     Text(slides[step].2)
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: 17, weight: .regular, design: .default))
+                        .tracking(0.15)
+                        .lineSpacing(4)
                         .foregroundColor(CruziTheme.textSecondary)
                         .multilineTextAlignment(.center)
                 }

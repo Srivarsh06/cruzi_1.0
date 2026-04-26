@@ -6,6 +6,7 @@ import SwiftUI
 struct MessagesView: View {
     @EnvironmentObject private var messagesVM: MessagesViewModel
     @State private var showingChat: Conversation? = nil
+    @State private var didAppear = false
 
     var body: some View {
         NavigationStack {
@@ -22,6 +23,9 @@ struct MessagesView: View {
                                     messagesVM.markAsRead(conversationId: conv.id)
                                     showingChat = conv
                                 }
+                                .opacity(didAppear ? 1 : 0)
+                                .offset(y: didAppear ? 0 : 10)
+                                .animation(.spring(response: 0.42, dampingFraction: 0.85).delay(0.03), value: didAppear)
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(CruziTheme.background)
                                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -40,6 +44,7 @@ struct MessagesView: View {
                 ChatView(conversation: conv)
                     .environmentObject(messagesVM)
             }
+            .onAppear { didAppear = true }
         }
     }
 }
@@ -92,9 +97,7 @@ private struct ConversationRowView: View {
             }
         }
         .padding(14)
-        .background(CruziTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: CruziTheme.shadow.opacity(0.5), radius: 6, x: 0, y: 2)
+        .crCardStyle(corner: 16)
     }
 }
 

@@ -13,11 +13,22 @@ struct CRButton: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(color == CruziTheme.neonGreen ? .black : CruziTheme.textPrimary)
+                .foregroundColor(.black)
                 .frame(maxWidth: .infinity)
                 .frame(height: 56)
-                .background(color)
+                .background(
+                    LinearGradient(
+                        colors: [CruziTheme.neonGreen, CruziTheme.darkGreen],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                )
+                .shadow(color: CruziTheme.neonGreen.opacity(0.22), radius: 10, x: 0, y: 6)
         }
         .buttonStyle(GreenButtonStyle())
     }
@@ -52,13 +63,14 @@ struct CRInputField: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 52)
-        .background(CruziTheme.surface)
+        .background(CruziTheme.surface.opacity(0.78))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(focused ? CruziTheme.neonGreen.opacity(0.5) : CruziTheme.border, lineWidth: 1)
                 .animation(.easeOut(duration: 0.2), value: focused)
         )
+        .shadow(color: focused ? CruziTheme.neonGreen.opacity(0.12) : .clear, radius: 8, y: 4)
     }
 }
 
@@ -259,7 +271,7 @@ struct ProfileRowLink: View {
 extension View {
     func crTopSheetBackground(cornerRadius: CGFloat = 28) -> some View {
         self
-            .background(CruziTheme.cardBackground)
+            .background(CruziTheme.cardBackground.opacity(0.92))
             .clipShape(
                 UnevenRoundedRectangle(
                     topLeadingRadius: cornerRadius,
@@ -269,5 +281,68 @@ extension View {
                     style: .continuous
                 )
             )
+            .overlay(
+                UnevenRoundedRectangle(
+                    topLeadingRadius: cornerRadius,
+                    bottomLeadingRadius: 0,
+                    bottomTrailingRadius: 0,
+                    topTrailingRadius: cornerRadius,
+                    style: .continuous
+                )
+                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+            )
+    }
+
+    func crScreenBackground() -> some View {
+        self.background(
+            ZStack {
+                CruziTheme.background.ignoresSafeArea()
+                LinearGradient(
+                    colors: [CruziTheme.neonGreen.opacity(0.08), .clear, CruziTheme.infoBlue.opacity(0.06)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+            }
+        )
+    }
+
+    func crCardStyle(corner: CGFloat = 18) -> some View {
+        self
+            .background(CruziTheme.cardBackground.opacity(0.86))
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.14), CruziTheme.border.opacity(0.7)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: CruziTheme.shadow.opacity(0.55), radius: 14, x: 0, y: 8)
+    }
+
+    func crEntrance(delay: Double = 0) -> some View {
+        modifier(CruziEntranceModifier(delay: delay))
+    }
+}
+
+private struct CruziEntranceModifier: ViewModifier {
+    let delay: Double
+    @State private var visible = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(visible ? 1 : 0)
+            .offset(y: visible ? 0 : 12)
+            .scaleEffect(visible ? 1 : 0.985)
+            .onAppear {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.86).delay(delay)) {
+                    visible = true
+                }
+            }
     }
 }

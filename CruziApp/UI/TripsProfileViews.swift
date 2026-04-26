@@ -6,36 +6,27 @@ import SwiftUI
 // MARK: - UPCOMING TRIPS VIEW
 struct TripsView: View {
     @StateObject private var vm = TripsViewModel()
+    @EnvironmentObject private var sessionVM: AppSessionViewModel
 
     var body: some View {
         NavigationStack {
             ZStack {
                 CruziTheme.background.ignoresSafeArea()
 
-                if vm.upcomingRides.isEmpty {
+                if sessionVM.userTrips.isEmpty {
                     EmptyTripsView()
                 } else {
                     ScrollView {
                         VStack(spacing: 14) {
-                            ForEach(vm.upcomingRides) { ride in
-                                TripCardWrapper(
-                                    ride: ride,
-                                    isExpanded: vm.expandedRideId == ride.id,
-                                    onTap: { vm.toggleExpand(ride.id) },
-                                    onCancel: {
-                                        withAnimation {
-                                            vm.cancelRide(ride)
-                                        }
-                                    }
-                                )
-                                .padding(.horizontal, 16)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                            }
+                            tripSection("Pending Trips", rides: rides(for: .pending))
+                            tripSection("Upcoming Trips", rides: rides(for: .upcoming))
+                            tripSection("Completed Trips", rides: rides(for: .completed))
+                            tripSection("Canceled Trips", rides: rides(for: .cancelled) + rides(for: .declined))
 
                             Spacer(minLength: 100)
                         }
                         .padding(.top, 10)
-                        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: vm.upcomingRides.count)
+                        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: sessionVM.userTrips.count)
                     }
                 }
             }
@@ -44,6 +35,38 @@ struct TripsView: View {
             .navigationBarTitleDisplayMode(.large)
             #endif
             .toolbarColorScheme(.dark, for: .navigationBar)
+        }
+    }
+
+    private func rides(for status: RideStatus) -> [Ride] {
+        sessionVM.userTrips.filter { $0.status == status }
+    }
+
+    @ViewBuilder
+    private func tripSection(_ title: String, rides: [Ride]) -> some View {
+        if !rides.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(CruziTheme.textSecondary)
+                    .padding(.horizontal, 16)
+
+                ForEach(rides) { ride in
+                    TripCardWrapper(
+                        ride: ride,
+                        isExpanded: vm.expandedRideId == ride.id,
+                        onTap: { vm.toggleExpand(ride.id) },
+                        onCancel: {
+                            withAnimation {
+                                sessionVM.cancelRide(ride)
+                            }
+                        }
+                    )
+                    .crEntrance()
+                    .padding(.horizontal, 16)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
         }
     }
 }
@@ -100,6 +123,7 @@ private struct EmptyTripsView: View {
 struct ProfileView: View {
     @StateObject private var vm = ProfileViewModel()
     @ObservedObject var authVM: AuthViewModel
+    @EnvironmentObject private var sessionVM: AppSessionViewModel
 
     @State private var notifs = true
     @State private var rideAlerts = true
@@ -108,9 +132,12 @@ struct ProfileView: View {
     @State private var contactSubject = ""
     @State private var contactMessage = ""
     @State private var contactSent = false
+    @State private var showEmergencyContact = false
+    @State private var showPaymentMethods = false
+    @State private var showEditProfile = false
 
     private var initials: String {
-        let parts = vm.user.name.split(separator: " ")
+        let parts = displayName.split(separator: " ")
         let a = parts.first?.first.map(String.init) ?? "U"
         let b = parts.dropFirst().first?.first.map(String.init) ?? ""
         return (a + b).uppercased()
@@ -119,6 +146,14 @@ struct ProfileView: View {
     private var memberLabel: String {
         let years = Calendar.current.dateComponents([.year], from: vm.user.memberSince, to: Date()).year ?? 0
         return years < 1 ? "New" : "\(years)yr"
+    }
+
+    private var displayName: String {
+        sessionVM.isRiderProfileComplete ? sessionVM.riderProfile.name : vm.user.name
+    }
+
+    private var displayEmail: String {
+        sessionVM.isRiderProfileComplete ? sessionVM.riderProfile.email : vm.user.email
     }
 
     var body: some View {
@@ -136,12 +171,23 @@ struct ProfileView: View {
                 }
                 .padding(.bottom, 40)
             }
-            .background(CruziTheme.background.ignoresSafeArea())
+            .crScreenBackground()
             .navigationTitle("Profile")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             #endif
             .toolbarColorScheme(.dark, for: .navigationBar)
+        }
+        .sheet(isPresented: $showEmergencyContact) {
+            EmergencyContactEditorView()
+                .environmentObject(sessionVM)
+        }
+        .sheet(isPresented: $showPaymentMethods) {
+            PaymentMethodsView()
+        }
+        .sheet(isPresented: $showEditProfile) {
+            RiderEditProfileView()
+                .environmentObject(sessionVM)
         }
     }
 
@@ -160,7 +206,7 @@ struct ProfileView: View {
                                 lineWidth: 3
                             )
                     )
-                Button {} label: {
+                Button { showEditProfile = true } label: {
                     Image(systemName: "pencil")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(.black)
@@ -173,7 +219,7 @@ struct ProfileView: View {
             }
 
             VStack(spacing: 6) {
-                Text(vm.user.name)
+                Text(displayName)
                     .font(.system(size: 22, weight: .black))
                     .foregroundColor(CruziTheme.textPrimary)
                 HStack(spacing: 6) {
@@ -184,7 +230,7 @@ struct ProfileView: View {
                         .font(.system(size: 13))
                         .foregroundColor(CruziTheme.textSecondary)
                 }
-                Text(vm.user.email)
+                Text(displayEmail)
                     .font(.system(size: 12))
                     .foregroundColor(CruziTheme.textSecondary)
             }
@@ -221,7 +267,7 @@ struct ProfileView: View {
                         .foregroundColor(CruziTheme.textSecondary)
                 }
                 Spacer()
-                Button {} label: {
+                Button { showEmergencyContact = true } label: {
                     Image(systemName: "phone.fill")
                         .foregroundColor(CruziTheme.danger)
                         .frame(width: 40, height: 40)
@@ -261,9 +307,12 @@ struct ProfileView: View {
                 Divider().background(CruziTheme.border).padding(.leading, 56)
                 PrefToggleRow(icon: "car.fill", label: "Ride Alerts", on: $rideAlerts)
                 Divider().background(CruziTheme.border).padding(.leading, 56)
-                ProfileRowLink(icon: "creditcard.fill", label: "Payment Methods", value: "**** 4242")
-                Divider().background(CruziTheme.border).padding(.leading, 56)
-                ProfileRowLink(icon: "person.text.rectangle.fill", label: "Student ID", value: "Verified")
+                Button {
+                    showPaymentMethods = true
+                } label: {
+                    ProfileRowLink(icon: "creditcard.fill", label: "Payment Methods", value: "**** 4242")
+                }
+                .buttonStyle(.plain)
             }
             .background(CruziTheme.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -452,6 +501,102 @@ struct ProfileView: View {
     }
 }
 
+private struct RiderEditProfileView: View {
+    @EnvironmentObject private var sessionVM: AppSessionViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var email = ""
+    @State private var phone = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                CRInputField(icon: "person.fill", placeholder: "Name", text: $name)
+                CRInputField(icon: "envelope.fill", placeholder: ".edu email", text: $email)
+                CRInputField(icon: "phone.fill", placeholder: "Phone number", text: $phone)
+                CRButton(title: "Save") {
+                    sessionVM.riderProfile.name = name
+                    sessionVM.riderProfile.email = email
+                    sessionVM.riderProfile.phoneNumber = phone
+                    dismiss()
+                }
+            }
+            .padding(16)
+            .crScreenBackground()
+            .navigationTitle("Edit Profile")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                }
+            }
+            .onAppear {
+                name = sessionVM.riderProfile.name
+                email = sessionVM.riderProfile.email
+                phone = sessionVM.riderProfile.phoneNumber
+            }
+        }
+    }
+}
+
+private struct PaymentMethodsView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                Text("Payment Methods")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundColor(CruziTheme.textPrimary)
+                Text("Visa •••• 4242")
+                    .font(.system(size: 14))
+                    .foregroundColor(CruziTheme.textSecondary)
+                CRButton(title: "Add Payment Method") {}
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .crScreenBackground()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct EmergencyContactEditorView: View {
+    @EnvironmentObject private var sessionVM: AppSessionViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var phone = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                CRInputField(icon: "person.fill", placeholder: "Emergency contact name", text: $name)
+                CRInputField(icon: "phone.fill", placeholder: "Emergency contact phone", text: $phone)
+                CRButton(title: "Save Contact") {
+                    sessionVM.emergencyContactName = name
+                    sessionVM.emergencyContactPhone = phone
+                    dismiss()
+                }
+            }
+            .padding(16)
+            .crScreenBackground()
+            .navigationTitle("Emergency Contact")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                }
+            }
+            .onAppear {
+                name = sessionVM.emergencyContactName
+                phone = sessionVM.emergencyContactPhone
+            }
+        }
+    }
+}
+
 // MARK: - DISPUTE ROW
 private struct DisputeRowView: View {
     var dispute: Dispute
@@ -575,8 +720,10 @@ private struct ContactOptionButton: View {
 // MARK: - Previews
 #Preview("Trips") {
     TripsView()
+        .environmentObject(AppSessionViewModel())
 }
 
 #Preview("Profile") {
     ProfileView(authVM: AuthViewModel())
+        .environmentObject(AppSessionViewModel())
 }

@@ -31,9 +31,12 @@ struct AuthFlowView: View {
                                 .frame(width: 72, height: 72)
                             CruziNeonSideCarView(width: 58, height: 39, showGlow: false, accent: .black)
                         }
-                        Text("Cruzi")
-                            .font(.system(size: 32, weight: .black, design: .rounded))
+                        Text("CRUZI")
+                            .font(.system(size: 34, weight: .black, design: .monospaced))
                             .foregroundColor(CruziTheme.textPrimary)
+                            .tracking(1.3)
+                            .shadow(color: CruziTheme.neonGreen.opacity(0.28), radius: 7, x: 0, y: 0)
+                            .shadow(color: CruziTheme.neonGreen.opacity(0.14), radius: 14, x: 0, y: 0)
                         Text("Share rides. Save money.")
                             .font(.system(size: 15))
                             .foregroundColor(CruziTheme.textSecondary)
@@ -44,34 +47,17 @@ struct AuthFlowView: View {
                     .offset(y: appear ? 0 : 20)
                     .animation(.easeOut(duration: 0.5), value: appear)
 
-                    RoleToggleView(selected: $authVM.role)
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 32)
-                        .opacity(appear ? 1 : 0)
-                        .offset(y: appear ? 0 : 20)
-                        .animation(.easeOut(duration: 0.5).delay(0.1), value: appear)
-
                     VStack(spacing: 14) {
                         if !showEmailForm {
-                            SocialAuthButton(icon: "apple.logo", label: "Continue with Apple") {
-                                authVM.signInWithApple()
-                            }
-                            SocialAuthButton(icon: "globe", label: "Continue with Google", isGoogle: true) {
-                                authVM.signInWithGoogle()
-                            }
-                            HStack {
-                                Rectangle().fill(CruziTheme.border).frame(height: 1)
-                                Text("or")
-                                    .font(.system(size: 13))
-                                    .foregroundColor(CruziTheme.textSecondary)
-                                    .fixedSize()
-                                Rectangle().fill(CruziTheme.border).frame(height: 1)
-                            }
-                            .padding(.vertical, 4)
+                            Text("Sign in")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(CruziTheme.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            RoleToggleView(selected: $authVM.role)
                             Button {
                                 withAnimation(.spring(response: 0.4)) { showEmailForm = true }
                             } label: {
-                                Text("Continue with Email")
+                                Text("Sign in with University Email")
                                     .font(.system(size: 16, weight: .semibold))
                                     .foregroundColor(CruziTheme.textPrimary)
                                     .frame(maxWidth: .infinity)
@@ -82,6 +68,52 @@ struct AuthFlowView: View {
                                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                                             .stroke(CruziTheme.border, lineWidth: 1)
                                     )
+                            }
+
+                            HStack {
+                                Rectangle().fill(CruziTheme.border).frame(height: 1)
+                                Text("new to Cruzi?")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(CruziTheme.textSecondary)
+                                    .fixedSize()
+                                Rectangle().fill(CruziTheme.border).frame(height: 1)
+                            }
+                            .padding(.top, 6)
+
+                            HStack(spacing: 10) {
+                                Button {
+                                    authVM.continueAsNew(role: .driver)
+                                } label: {
+                                    Text("New Driver")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundColor(CruziTheme.textPrimary)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 46)
+                                        .background(CruziTheme.surface)
+                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .stroke(CruziTheme.border, lineWidth: 1)
+                                        )
+                                }
+                                .buttonStyle(GreenButtonStyle())
+
+                                Button {
+                                    authVM.continueAsNew(role: .rider)
+                                } label: {
+                                    Text("New Rider")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundColor(CruziTheme.textPrimary)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 46)
+                                        .background(CruziTheme.surface)
+                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .stroke(CruziTheme.border, lineWidth: 1)
+                                        )
+                                }
+                                .buttonStyle(GreenButtonStyle())
                             }
                         } else {
                             VStack(spacing: 12) {
@@ -98,7 +130,7 @@ struct AuthFlowView: View {
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
-                                CRButton(title: "Log In") {
+                                CRButton(title: "Sign in with University Email") {
                                     if !email.lowercased().hasSuffix(".edu") {
                                         errorMsg = "Must use a .edu email"
                                     } else if password.count < 6 {
@@ -126,7 +158,7 @@ struct AuthFlowView: View {
                     .padding(.horizontal, 20)
                     .opacity(appear ? 1 : 0)
                     .offset(y: appear ? 0 : 30)
-                    .animation(.easeOut(duration: 0.5).delay(0.2), value: appear)
+                    .animation(.easeOut(duration: 0.5).delay(0.1), value: appear)
 
                     Text("Only .edu emails · Verified campus network · Student safety first")
                         .font(.system(size: 12))

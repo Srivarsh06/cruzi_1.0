@@ -107,6 +107,7 @@ struct DriverCardView: View {
     var onCancel: (() -> Void)? = nil
     var showActions: Bool = false    // Show book/cancel buttons
     var isUpcoming: Bool = false     // Trip mode vs. search result mode
+    var showStatusBadge: Bool = true
 
     @State private var showFullMap: Bool = false
 
@@ -122,13 +123,22 @@ struct DriverCardView: View {
                         Circle()
                             .fill(CruziTheme.accentSoft)
                             .frame(width: 48, height: 48)
-                        CruziNeonSideCarView(width: 40, height: 27, showGlow: false, accent: CruziTheme.neonGreen)
+                        Image(systemName: ride.driver.profileImageName.isEmpty ? "person.crop.circle.fill" : ride.driver.profileImageName)
+                            .font(.system(size: 26))
+                            .foregroundColor(CruziTheme.neonGreen)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ride.driver.name)
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(CruziTheme.textPrimary)
+                        HStack(spacing: 6) {
+                            Text(ride.driver.name)
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(CruziTheme.textPrimary)
+                            if ride.driver.isVerified {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(CruziTheme.neonGreen)
+                            }
+                        }
                         Text(ride.driver.vehicleModel)
                             .font(.system(size: 13, weight: .regular))
                             .foregroundColor(CruziTheme.textSecondary)
@@ -137,13 +147,15 @@ struct DriverCardView: View {
                     Spacer()
 
                     // Status badge
-                    Text(ride.status.rawValue)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(ride.status == .accepted ? .black : ride.status.color)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(ride.status.color.opacity(ride.status == .accepted ? 1.0 : 0.15))
-                        .clipShape(Capsule())
+                    if showStatusBadge {
+                        Text(ride.status.rawValue)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(ride.status == .upcoming ? .black : ride.status.color)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(ride.status.color.opacity(ride.status == .upcoming ? 1.0 : 0.15))
+                            .clipShape(Capsule())
+                    }
 
                     // Star rating
                     HStack(spacing: 3) {
@@ -209,34 +221,20 @@ struct DriverCardView: View {
 
                     // Pricing
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text("$\(String(format: "%.0f", ride.price))")
-                            .font(.system(size: 24, weight: .black))
+                        Text("$\(String(format: "%.0f", ride.price))/seat")
+                            .font(.system(size: 16, weight: .black))
                             .foregroundColor(CruziTheme.textPrimary)
-                        Text("total")
+                        Text("minimum seat price")
                             .font(.system(size: 11))
                             .foregroundColor(CruziTheme.textSecondary)
 
                         Divider().frame(width: 60)
 
-                        Text("$\(String(format: "%.0f", ride.price / max(Double(ride.totalSeats), 1)))/seat")
+                        Text("max \(ride.totalSeats) riders")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(CruziTheme.neonGreen)
                     }
                 }
-
-                // Pricing note
-                HStack(spacing: 6) {
-                    Image(systemName: "info.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundColor(CruziTheme.neonGreen)
-                    Text("More riders = cheaper price for everyone")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(CruziTheme.textSecondary)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(CruziTheme.neonGreen.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
 
             }
             .padding(16)
@@ -245,17 +243,6 @@ struct DriverCardView: View {
             if isExpanded && isUpcoming {
                 Divider().padding(.horizontal, 16)
                 VStack(spacing: 12) {
-                    if ride.status == .accepted {
-                        Button(action: { /* Payment flow */ }) {
-                            Label("Pay for Ride", systemImage: "creditcard.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 13)
-                                .background(CruziTheme.neonGreen)
-                                .foregroundColor(.black)
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                        }
-                    }
                     Button(action: { onCancel?() }) {
                         Label("Cancel Trip", systemImage: "xmark.circle.fill")
                             .font(.system(size: 15, weight: .semibold))
@@ -267,6 +254,13 @@ struct DriverCardView: View {
                     }
                 }
                 .padding(16)
+                .background(CruziTheme.surface.opacity(0.45))
+
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(CruziTheme.border)
+                    .frame(width: 72, height: 4)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 12)
             }
 
             // -- Book button for search results --
@@ -284,9 +278,7 @@ struct DriverCardView: View {
                 .padding(16)
             }
         }
-        .background(CruziTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: CruziTheme.shadow, radius: 12, x: 0, y: 6)
+        .crCardStyle(corner: 20)
         .onTapGesture { onTap?() }
         .sheet(isPresented: $showFullMap) {
             FullMapView(ride: ride)
@@ -535,8 +527,8 @@ struct CruziNeonSideCarView: View {
 struct GreenButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .opacity(configuration.isPressed ? 0.9 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.975 : 1.0)
+            .brightness(configuration.isPressed ? -0.04 : 0)
             .animation(.easeInOut(duration: 0.15), value: configuration.isPressed)
     }
 }

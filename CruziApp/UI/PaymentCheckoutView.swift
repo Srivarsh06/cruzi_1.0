@@ -48,10 +48,7 @@ struct PaymentCheckoutView: View {
                         Text("How you’re charged")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(CruziTheme.textSecondary)
-                        Text("We’ll securely store your card on file. You are not charged when you tap below.")
-                            .font(.system(size: 14))
-                            .foregroundColor(CruziTheme.textPrimary)
-                        Text("You’ll only be charged after your driver accepts the ride, and the payment finalizes when the trip actually starts.")
+                        Text("No charge now. We’ll place a temporary hold before your ride. You’ll only be charged right before the trip.")
                             .font(.system(size: 14))
                             .foregroundColor(CruziTheme.textPrimary)
                     }

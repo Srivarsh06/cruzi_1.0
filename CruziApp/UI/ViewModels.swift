@@ -11,6 +11,7 @@ class AuthViewModel: ObservableObject {
     @Published var isLoading: Bool = false
     @Published var currentUser: User = MockData.currentUser
     @Published var role: UserRole = .rider
+    @Published var didSignInAsNewAccount: Bool = false
 
     func signInWithGoogle() {
         simulateLogin()
@@ -19,12 +20,18 @@ class AuthViewModel: ObservableObject {
         simulateLogin()
     }
     func signInWithEmail(email: String, password: String) {
+        didSignInAsNewAccount = false
         simulateLogin()
     }
     func signOut() {
         withAnimation(.easeInOut(duration: 0.4)) {
             isAuthenticated = false
         }
+    }
+    func continueAsNew(role: UserRole) {
+        self.role = role
+        didSignInAsNewAccount = true
+        simulateLogin()
     }
 
     private func simulateLogin() {
@@ -35,6 +42,80 @@ class AuthViewModel: ObservableObject {
                 self.isAuthenticated = true
             }
         }
+    }
+}
+
+// MARK: - App Session ViewModel
+class AppSessionViewModel: ObservableObject {
+    @Published var riderProfile: RiderProfile
+    @Published var isRiderProfileComplete: Bool = false
+    @Published var userTrips: [Ride] = MockData.upcomingRides
+    @Published var emergencyContactName: String = ""
+    @Published var emergencyContactPhone: String = ""
+
+    @Published var driverApplication: DriverApplication = DriverApplication()
+    @Published var hasSubmittedDriverApplication: Bool = false
+    @Published var isDriverApproved: Bool = false
+
+    @Published var driverPostedTrips: [DriverPostedTrip] = []
+    @Published var driverPastTrips: [DriverPastTrip] = MockData.driverPastTrips
+    @Published var matchedRiders: [RiderMatch] = MockData.sampleMatches
+    @Published var zelleContact: String = ""
+    @Published var driverPayoutHistory: [DriverPayoutHistory] = MockData.driverPayoutHistory
+
+    init() {
+        riderProfile = RiderProfile(
+            name: MockData.currentUser.name,
+            email: MockData.currentUser.email,
+            phoneNumber: MockData.currentUser.phoneNumber,
+            idVerificationUploaded: false
+        )
+    }
+
+    func completeRiderProfile() {
+        isRiderProfileComplete = true
+    }
+
+    func addBookedRide(_ ride: Ride) {
+        var pendingRide = ride
+        pendingRide.status = .pending
+        userTrips.insert(pendingRide, at: 0)
+    }
+
+    func cancelRide(_ ride: Ride) {
+        guard let idx = userTrips.firstIndex(where: { $0.id == ride.id }) else { return }
+        userTrips[idx].status = .cancelled
+    }
+
+    func updateRideStatus(_ ride: Ride, status: RideStatus) {
+        guard let idx = userTrips.firstIndex(where: { $0.id == ride.id }) else { return }
+        userTrips[idx].status = status
+    }
+
+    func submitDriverApplication() {
+        hasSubmittedDriverApplication = true
+        isDriverApproved = false
+        if zelleContact.isEmpty {
+            zelleContact = driverApplication.email.isEmpty ? driverApplication.phoneNumber : driverApplication.email
+        }
+    }
+
+    func createDriverTrip(start: String, end: String, departureDate: Date, seats: Int) {
+        driverPostedTrips.insert(
+            DriverPostedTrip(
+                id: UUID(),
+                startLocation: start,
+                endLocation: end,
+                departureDate: departureDate,
+                riderCapacity: seats
+            ),
+            at: 0
+        )
+    }
+
+    func respondToMatch(_ match: RiderMatch, status: DriverMatchStatus) {
+        guard let idx = matchedRiders.firstIndex(where: { $0.id == match.id }) else { return }
+        matchedRiders[idx].status = status
     }
 }
 
@@ -120,12 +201,7 @@ class MessagesViewModel: ObservableObject {
 
 // MARK: - Trips ViewModel
 class TripsViewModel: ObservableObject {
-    @Published var upcomingRides: [Ride] = MockData.upcomingRides
     @Published var expandedRideId: UUID? = nil
-
-    func cancelRide(_ ride: Ride) {
-        upcomingRides.removeAll { $0.id == ride.id }
-    }
 
     func toggleExpand(_ rideId: UUID) {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {

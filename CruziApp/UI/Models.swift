@@ -10,6 +10,9 @@ struct User: Identifiable {
     let id: UUID
     var name: String
     var email: String
+    var phoneNumber: String
+    var bio: String
+    var homeCampus: String
     var profileImageName: String
     var rating: Double
     var tripsCompleted: Int
@@ -20,8 +23,11 @@ struct User: Identifiable {
 struct Driver: Identifiable {
     let id: UUID
     var name: String
+    var email: String
+    var phoneNumber: String
     var profileImageName: String
     var rating: Double
+    var isVerified: Bool
     var passengerCapacity: Int
     var luggageCapacity: Int
     var vehicleModel: String
@@ -47,7 +53,8 @@ struct Ride: Identifiable {
 
 enum RideStatus: String, CaseIterable {
     case pending    = "Pending"
-    case accepted   = "Accepted"
+    case upcoming   = "Upcoming"
+    case declined   = "Declined"
     case inProgress = "In Progress"
     case completed  = "Completed"
     case cancelled  = "Cancelled"
@@ -55,12 +62,84 @@ enum RideStatus: String, CaseIterable {
     var color: Color {
         switch self {
         case .pending:    return .orange
-        case .accepted:   return CruziTheme.neonGreen
+        case .upcoming:   return CruziTheme.neonGreen
+        case .declined:   return CruziTheme.danger
         case .inProgress: return .blue
         case .completed:  return CruziTheme.textSecondary
         case .cancelled:  return .red
         }
     }
+}
+
+// MARK: - Rider Profile
+struct RiderProfile {
+    var name: String = ""
+    var email: String = ""
+    var phoneNumber: String = ""
+    var idVerificationUploaded: Bool = false
+}
+
+// MARK: - Driver Application + Dashboard Models
+struct DriverApplication {
+    var name: String = ""
+    var email: String = ""
+    var phoneNumber: String = ""
+    var hasValidLicense: Bool? = nil
+    var hasVehicleAccess: Bool? = nil
+    var vehicleModel: String = ""
+    var vehicleColor: String = ""
+    var motivation: String = ""
+}
+
+struct DriverPostedTrip: Identifiable {
+    let id: UUID
+    var startLocation: String
+    var endLocation: String
+    var departureDate: Date
+    var riderCapacity: Int
+}
+
+struct DriverPastTrip: Identifiable {
+    let id: UUID
+    var riderName: String
+    var startLocation: String
+    var endLocation: String
+    var departureDate: Date
+    var passengerCount: Int
+    var payoutStatus: String
+}
+
+enum DriverMatchStatus: String {
+    case pending = "Pending"
+    case accepted = "Accepted"
+    case denied = "Denied"
+}
+
+struct RiderMatch: Identifiable {
+    let id: UUID
+    var riderName: String
+    var riderEmail: String
+    var riderPhone: String
+    var tripReference: String
+    var status: DriverMatchStatus
+}
+
+struct DriverPayoutHistory: Identifiable {
+    let id: UUID
+    var tripReference: String
+    var amount: Double
+    var payoutStatus: String
+    var date: Date
+}
+
+enum ReportReason: String, CaseIterable, Identifiable {
+    case noShow = "No-show"
+    case unsafeBehavior = "Unsafe behavior"
+    case harassment = "Harassment"
+    case paymentIssue = "Payment issue"
+    case other = "Other"
+
+    var id: String { rawValue }
 }
 
 // MARK: - Message Models
@@ -125,6 +204,9 @@ struct MockData {
         id: UUID(),
         name: "Alex Johnson",
         email: "alex.j@illinois.edu",
+        phoneNumber: "(217) 555-0198",
+        bio: "CS junior who often travels between campus and downtown.",
+        homeCampus: "University of Illinois",
         profileImageName: "person.circle.fill",
         rating: 4.8,
         tripsCompleted: 23,
@@ -132,17 +214,17 @@ struct MockData {
     )
 
     static let drivers: [Driver] = [
-        Driver(id: UUID(), name: "Marcus Rivera", profileImageName: "person.fill",
-               rating: 4.9, passengerCapacity: 4, luggageCapacity: 3,
+        Driver(id: UUID(), name: "Marcus Rivera", email: "marcus@cruzi.app", phoneNumber: "(312) 555-1101", profileImageName: "person.fill",
+               rating: 4.9, isVerified: true, passengerCapacity: 4, luggageCapacity: 3,
                vehicleModel: "Tesla Model 3", licensePlate: "ECO-4821"),
-        Driver(id: UUID(), name: "Sarah Chen", profileImageName: "person.fill",
-               rating: 4.7, passengerCapacity: 6, luggageCapacity: 4,
+        Driver(id: UUID(), name: "Sarah Chen", email: "sarah@cruzi.app", phoneNumber: "(312) 555-5501", profileImageName: "person.fill",
+               rating: 4.7, isVerified: true, passengerCapacity: 6, luggageCapacity: 4,
                vehicleModel: "Honda Odyssey", licensePlate: "TRP-2244"),
-        Driver(id: UUID(), name: "James Okafor", profileImageName: "person.fill",
-               rating: 4.95, passengerCapacity: 3, luggageCapacity: 2,
+        Driver(id: UUID(), name: "James Okafor", email: "james@cruzi.app", phoneNumber: "(312) 555-8822", profileImageName: "person.fill",
+               rating: 4.95, isVerified: false, passengerCapacity: 3, luggageCapacity: 2,
                vehicleModel: "BMW 5 Series", licensePlate: "BMX-9910"),
-        Driver(id: UUID(), name: "Priya Patel", profileImageName: "person.fill",
-               rating: 4.6, passengerCapacity: 5, luggageCapacity: 3,
+        Driver(id: UUID(), name: "Priya Patel", email: "priya@cruzi.app", phoneNumber: "(312) 555-9034", profileImageName: "person.fill",
+               rating: 4.6, isVerified: true, passengerCapacity: 5, luggageCapacity: 3,
                vehicleModel: "Toyota Sienna", licensePlate: "SIE-3305")
     ]
 
@@ -153,26 +235,26 @@ struct MockData {
         Ride(id: UUID(), driver: drivers[0],
              pickupLocation: "Chicago, IL", dropoffLocation: "Champaign, IL",
              departureDate: Calendar.current.date(byAdding: .hour, value: 3, to: Date()) ?? Date(),
-             price: 48.00, totalSeats: 4, bookedSeats: 2,
-             status: .accepted,
+             price: 45.00, totalSeats: 4, bookedSeats: 2,
+             status: .upcoming,
              routeCoordinates: [chicagoCoords, champaignCoords]),
         Ride(id: UUID(), driver: drivers[1],
              pickupLocation: "Chicago, IL", dropoffLocation: "Champaign, IL",
              departureDate: Calendar.current.date(byAdding: .hour, value: 5, to: Date()) ?? Date(),
-             price: 60.00, totalSeats: 6, bookedSeats: 1,
+             price: 35.00, totalSeats: 6, bookedSeats: 1,
              status: .pending,
              routeCoordinates: [chicagoCoords, champaignCoords]),
         Ride(id: UUID(), driver: drivers[2],
              pickupLocation: "Chicago, IL", dropoffLocation: "Champaign, IL",
              departureDate: Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date(),
-             price: 55.00, totalSeats: 3, bookedSeats: 0,
+             price: 25.00, totalSeats: 3, bookedSeats: 0,
              status: .pending,
              routeCoordinates: [chicagoCoords, champaignCoords]),
         Ride(id: UUID(), driver: drivers[3],
              pickupLocation: "Chicago, IL", dropoffLocation: "Champaign, IL",
              departureDate: Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date(),
              price: 70.00, totalSeats: 5, bookedSeats: 3,
-             status: .accepted,
+             status: .upcoming,
              routeCoordinates: [chicagoCoords, champaignCoords])
     ]
 
@@ -181,14 +263,60 @@ struct MockData {
              pickupLocation: "Champaign, IL", dropoffLocation: "Chicago, IL",
              departureDate: Calendar.current.date(byAdding: .day, value: 2, to: Date()) ?? Date(),
              price: 48.00, totalSeats: 4, bookedSeats: 3,
-             status: .accepted,
+             status: .upcoming,
              routeCoordinates: [champaignCoords, chicagoCoords]),
         Ride(id: UUID(), driver: drivers[2],
              pickupLocation: "Champaign, IL", dropoffLocation: "Indianapolis, IN",
              departureDate: Calendar.current.date(byAdding: .day, value: 5, to: Date()) ?? Date(),
              price: 65.00, totalSeats: 3, bookedSeats: 1,
-             status: .pending,
+             status: .declined,
              routeCoordinates: [champaignCoords, CLLocationCoordinate2D(latitude: 39.7684, longitude: -86.1581)])
+    ]
+
+    static let driverPastTrips: [DriverPastTrip] = [
+        DriverPastTrip(
+            id: UUID(),
+            riderName: "Alex Johnson",
+            startLocation: "Chicago, IL",
+            endLocation: "Champaign, IL",
+            departureDate: Calendar.current.date(byAdding: .day, value: -3, to: Date()) ?? Date(),
+            passengerCount: 2,
+            payoutStatus: "Paid"
+        ),
+        DriverPastTrip(
+            id: UUID(),
+            riderName: "Nina Gomez",
+            startLocation: "Champaign, IL",
+            endLocation: "O'Hare Airport",
+            departureDate: Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date(),
+            passengerCount: 1,
+            payoutStatus: "Processing"
+        )
+    ]
+
+    static let sampleMatches: [RiderMatch] = [
+        RiderMatch(
+            id: UUID(),
+            riderName: "Jordan Lee",
+            riderEmail: "jordan@illinois.edu",
+            riderPhone: "(217) 555-1010",
+            tripReference: "CRZ-2081",
+            status: .pending
+        ),
+        RiderMatch(
+            id: UUID(),
+            riderName: "Ava Brooks",
+            riderEmail: "ava@illinois.edu",
+            riderPhone: "(217) 555-2440",
+            tripReference: "CRZ-2082",
+            status: .pending
+        )
+    ]
+
+    static let driverPayoutHistory: [DriverPayoutHistory] = [
+        DriverPayoutHistory(id: UUID(), tripReference: "CRZ-1722", amount: 36.50, payoutStatus: "Paid", date: Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? Date()),
+        DriverPayoutHistory(id: UUID(), tripReference: "CRZ-1808", amount: 52.00, payoutStatus: "Paid", date: Calendar.current.date(byAdding: .day, value: -4, to: Date()) ?? Date()),
+        DriverPayoutHistory(id: UUID(), tripReference: "CRZ-1980", amount: 28.25, payoutStatus: "Processing", date: Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date())
     ]
 
     static let conversations: [Conversation] = [
